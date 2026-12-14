@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         LinkedIn – Segnala offerta di lavoro (contenuto illegale)
 // @namespace    https://github.com/raizer88/fai-impazzire-hr
-// @version      2.0.0
-// @description  Pulsante accanto al menu ⋯ dell'annuncio: apre la segnalazione, sceglie "Contenuto illegale" e compila il modulo. Si ferma PRIMA dell'invio.
+// @version      2.0.1
+// @description  Pulsante nella riga "Candidati / Salva" dell'annuncio: apre la segnalazione, sceglie "Contenuto illegale" e compila il modulo. Si ferma PRIMA dell'invio.
 // @author       raizer88
 // @match        *://*.linkedin.com/jobs/view/*
 // @run-at       document-idle
@@ -20,7 +20,9 @@
  * Come funziona
  * -------------
  * Solo sulle pagine di dettaglio annuncio (/jobs/view/<id>):
- *  1. aggiunge un pulsante "⚑ Segnala (auto)" subito dopo il pulsante ⋯;
+ *  1. aggiunge un pulsante "⚑ Segnala (auto)" nella riga dei pulsanti
+ *     "Candidati" / "Salva" (se quella riga non si trova, ripiega accanto
+ *     al pulsante ⋯);
  *  2. al clic: apre il menu ⋯ (se non è già aperto), sceglie "Segnala offerta
  *     di lavoro", poi "Contenuto illegale", poi "Avanti";
  *  3. nel modulo compila: Paese = Italia, categoria = Altro, dettagli =
@@ -49,6 +51,8 @@
  * vivo. Se un passaggio si ferma, guarda il messaggio nel pannello/toast.
  *
  * Cronologia:
+ *  v2.0.1 — pulsante spostato dalla testata (accanto al ⋯) alla riga dei
+ *           pulsanti "Candidati" / "Salva", allineato con loro.
  *  v2.0.0 — prima versione provata dal vivo dall'utente: nessuna modifica
  *           funzionale rispetto alla 0.5.0 (solo il numero di versione per
  *           corrispondere alla release GitHub v2).
@@ -455,6 +459,46 @@
     return cands.find((c) => !c.closest('a')) || cands[0];
   }
 
+  // Pulsante "Salva" dell'annuncio (aria-label "Salva l'offerta di lavoro").
+  function findSaveButton(scope) {
+    const els = Array.from(scope.querySelectorAll('button, a'));
+    return els.find((el) => {
+      if (!isVisible(el)) return false;
+      const text = norm(el.textContent);
+      const label = norm(el.getAttribute('aria-label') || '');
+      return (
+        text === 'salva' ||
+        text === 'save' ||
+        label.indexOf("salva l'offerta") === 0 ||
+        label.indexOf('save this job') === 0 ||
+        label.indexOf('save job') === 0
+      );
+    }) || null;
+  }
+
+  // Primo antenato di `el` che è figlio diretto di `row`.
+  function directChildOf(row, el) {
+    let cur = el;
+    while (cur && cur.parentElement && cur.parentElement !== row) cur = cur.parentElement;
+    return cur && cur.parentElement === row ? cur : null;
+  }
+
+  // Riga dei pulsanti "Candidati" / "Salva": il contenitore che racchiude
+  // entrambi (i due pulsanti sono in due <div> affiancati e fratelli).
+  function findActionRow() {
+    const apply = findApplyEl();
+    if (!apply) return null;
+    const applyWrap = apply.parentElement;
+    const row = applyWrap && applyWrap.parentElement;
+    if (!row) return null;
+    const save = findSaveButton(row);
+    if (!save) return null;
+    const applySlot = directChildOf(row, apply);
+    const saveSlot = directChildOf(row, save);
+    if (!applySlot || !saveSlot) return null;
+    return { row, applySlot, saveSlot };
+  }
+
   function injectButton() {
     if (!isJobView()) {
       const old = document.getElementById(BTN_ID);
@@ -463,14 +507,13 @@
     }
     const existing = document.getElementById(BTN_ID);
     if (existing && existing.isConnected) return true;
-    const more = findMoreButton();
-    if (!more) return false;
+
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.id = BTN_ID;
     btn.className = 'tm-li-segnala-btn';
     btn.style.cssText =
-      'display:inline-flex;align-items:center;gap:6px;margin-left:8px;flex-shrink:0;' +
+      'display:inline-flex;align-items:center;gap:6px;flex-shrink:0;' +
       'padding:6px 14px;border-radius:999px;border:1px solid #0a66c2;background:#0a66c2;' +
       'color:#fff;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;' +
       'vertical-align:middle;white-space:nowrap;';
@@ -483,6 +526,24 @@
       e.stopPropagation();
       runReport();
     });
+
+    // Posizione preferita: nella stessa riga di "Candidati" e "Salva",
+    // dentro un <div> con la stessa classe del wrapper di "Salva" così
+    // spaziature e allineamento restano quelli di LinkedIn.
+    const action = findActionRow();
+    if (action) {
+      const wrap = document.createElement('div');
+      wrap.className = action.saveSlot.className;
+      wrap.style.cssText = action.saveSlot.style.cssText || '';
+      wrap.appendChild(btn);
+      action.saveSlot.insertAdjacentElement('afterend', wrap);
+      return true;
+    }
+
+    // Ripiego: se la riga Candidati/Salva non c'è, resta accanto al ⋯.
+    const more = findMoreButton();
+    if (!more) return false;
+    btn.style.marginLeft = '8px';
     more.insertAdjacentElement('afterend', btn);
     return true;
   }

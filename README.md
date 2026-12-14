@@ -24,7 +24,7 @@ Dal 7 giugno 2026 gli annunci di lavoro devono indicare la retribuzione iniziale
 retributiva prevista (art. 5 del D.Lgs. 96/2026, che attua la Direttiva UE 2023/970 sulla
 trasparenza retributiva). Questo script segnala gli annunci che non lo fanno:
 
-1. aggiunge il pulsante blu **⚑ Segnala (auto)** accanto al menu ⋯ nella scheda dell'annuncio;
+1. aggiunge il pulsante blu **⚑ Segnala (auto)** nella riga dei pulsanti **Candidati** / **Salva** dell'annuncio;
 2. al clic apre il menu ⋯, seleziona "Segnala offerta di lavoro", **Contenuto illegale**, **Avanti**;
 3. compila il modulo: Paese = **Italia**, categoria = **Altro**, dettagli = il messaggio configurato,
    email = quella configurata, e spunta **solo** la casella finale di conferma
@@ -75,7 +75,7 @@ scritti nel file dello script né nel repo**. Se hai attivato la sincronizzazion
 ### Uso
 
 1. Apri la pagina di dettaglio di un annuncio (`/jobs/view/…`).
-2. Clicca il pulsante blu **⚑ Segnala (auto)** subito a fianco dei ⋯ in alto a destra della scheda.
+2. Clicca il pulsante blu **⚑ Segnala (auto)** nella riga di **Candidati** e **Salva**.
 3. Aspetta i passaggi 1/6…6/6 (li vedi nel toast in basso e nel pannello): il modulo si apre già compilato.
 4. Ricontrolla i campi e clicca tu **Invia segnalazione**. Fine — HR impazzito. 😈
 
@@ -101,7 +101,7 @@ From 7 June 2026, job postings must state the starting salary or the expected pa
 (Art. 5 of Legislative Decree 96/2026, implementing EU Directive 2023/970 on pay transparency).
 This script reports postings that don't:
 
-1. it adds a blue **⚑ Segnala (auto)** button next to the ⋯ menu in the job header;
+1. it adds a blue **⚑ Segnala (auto)** button in the **Apply** / **Save** button row of the job posting;
 2. on click it opens the ⋯ menu, selects "Report this job", **Illegal content**, then **Continue**;
 3. it fills the form: Country = **Italy**, category = **Other**, details = the configured message,
    email = your configured email, and ticks **only** the final confirmation box
@@ -150,7 +150,7 @@ etc.) the values may sync across your devices. Click **Save** to store them.
 ### Usage
 
 1. Open a job detail page (`/jobs/view/…`).
-2. Click the blue **⚑ Segnala (auto)** button right next to the ⋯ at the top right of the job card.
+2. Click the blue **⚑ Segnala (auto)** button in the **Apply** and **Save** button row.
 3. Wait for steps 1/6…6/6 (shown in the toast at the bottom and in the panel): the form opens pre-filled.
 4. Review the fields and click **Submit report** yourself. Done — HR going crazy. 😈
 
