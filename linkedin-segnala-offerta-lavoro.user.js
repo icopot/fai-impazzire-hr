@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LinkedIn – Segnala offerta di lavoro (contenuto illegale)
 // @namespace    https://github.com/raizer88/fai-impazzire-hr
-// @version      0.5.0
+// @version      2.0.0
 // @description  Pulsante accanto al menu ⋯ dell'annuncio: apre la segnalazione, sceglie "Contenuto illegale" e compila il modulo. Si ferma PRIMA dell'invio.
 // @author       raizer88
 // @match        *://*.linkedin.com/jobs/view/*
@@ -49,6 +49,9 @@
  * vivo. Se un passaggio si ferma, guarda il messaggio nel pannello/toast.
  *
  * Cronologia:
+ *  v2.0.0 — prima versione provata dal vivo dall'utente: nessuna modifica
+ *           funzionale rispetto alla 0.5.0 (solo il numero di versione per
+ *           corrispondere alla release GitHub v2).
  *  v0.5.0 — waitFor riporta l'ultimo errore; chiusura automatica di un dialog
  *           già aperto e ripresa pulita; verifiche sui campi compilati invece
  *           di sleep ciechi; doppio click evitato sulla conferma; selettori
