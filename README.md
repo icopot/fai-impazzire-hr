@@ -1,0 +1,157 @@
+# Fai impazzire HR 😈
+
+> Segnala in automatico gli annunci LinkedIn senza trasparenza salariale — e fai impazzire gli HR che li pubblicano.
+>
+> Automatically report LinkedIn job postings that hide pay ranges — and drive HR crazy.
+
+Uno script per [Tampermonkey](https://www.tampermonkey.net/) che, con un clic, apre il modulo
+"Segnala offerta di lavoro" di LinkedIn, sceglie **Contenuto illegale** e compila tutto il modulo.
+Si ferma **prima** dell'invio: controlli tu i campi e clicchi "Invia segnalazione".
+
+A [Tampermonkey](https://www.tampermonkey.net/) userscript that, with one click, opens LinkedIn's
+"Report this job" dialog, picks **Illegal content** and fills in the whole form. It stops
+**before** submitting: you review the fields and click "Submit report" yourself.
+
+Lo script è [linkedin-segnala-offerta-lavoro.user.js](linkedin-segnala-offerta-lavoro.user.js).
+
+---
+
+## 🇮🇹 Italiano
+
+### Cos'è
+
+Dal 7 giugno 2026 gli annunci di lavoro devono indicare la retribuzione iniziale o la fascia
+retributiva prevista (art. 5 del D.Lgs. 96/2026, che attua la Direttiva UE 2023/970 sulla
+trasparenza retributiva). Questo script segnala gli annunci che non lo fanno:
+
+1. aggiunge il pulsante blu **⚑ Segnala (auto)** accanto al menu ⋯ nella scheda dell'annuncio;
+2. al clic apre il menu ⋯, seleziona "Segnala offerta di lavoro", **Contenuto illegale**, **Avanti**;
+3. compila il modulo: Paese = **Italia**, categoria = **Altro**, dettagli = il messaggio configurato,
+   email = quella configurata, e spunta **solo** la casella finale di conferma
+   ("…la mia segnalazione è accurata e completa");
+4. si ferma: tocchi a te controllare e cliccare **Invia segnalazione**.
+
+Per impostazione predefinita il messaggio dei dettagli è:
+
+> Dal 7 giugno 2026 gli annunci di lavoro devono indicare la retribuzione iniziale o la fascia
+> retributiva prevista, come stabilito dall'art. 5 del D.Lgs. 96/2026, che attua la Direttiva
+> UE 2023/970 sulla trasparenza retributiva.
+
+### Requisiti
+
+- Un browser con l'estensione **Tampermonkey** installata (è il gestore di userscript che esegue lo script):
+  - **Chrome** (e Chromium): [Tampermonkey su Chrome Web Store](https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo)
+  - **Firefox**: [Tampermonkey su Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/tampermonkey/)
+- Un account LinkedIn con cui aprire gli annunci (solo pagine di dettaglio `/jobs/view/…`).
+
+### Installazione
+
+1. Installa Tampermonkey dal link qui sopra; nella barra del browser compare la sua icona.
+2. Installa lo script in uno dei due modi:
+   - **Da file**: apri la Dashboard di Tampermonkey → sezione Utilities/Utilità → *Import from file*,
+     e seleziona `linkedin-segnala-offerta-lavoro.user.js`;
+   - **Incollando il codice**: apri il file dello script, copia tutto il contenuto, poi nella
+     Dashboard crea un nuovo script ("+" / *Add a new script*), incolla e salva con Ctrl+S.
+3. Se su Chrome lo script non parte mai, apri la pagina dell'estensione Tampermonkey tra le
+   estensioni di Chrome e attiva **"Consenti script utente"** (*Allow user scripts*).
+
+### Configurazione (una sola volta)
+
+Apri un annuncio LinkedIn e clicca **⚙ Config segnalazione** in basso a sinistra:
+
+- **Messaggio**: il testo messo nel campo "Ci sono altri dettagli…". Puoi modificarlo e salvarlo.
+- **Email**: la tua email per ricevere la notifica sull'esito (può restare vuota).
+
+Messaggio ed email sono salvati **solo** nello storage locale di Tampermonkey, in questo browser:
+**non sono mai scritti nel file dello script né nel repo**. Premi **Salva** per memorizzarli.
+
+### Uso
+
+1. Apri la pagina di dettaglio di un annuncio (`/jobs/view/…`).
+2. Clicca il pulsante blu **⚑ Segnala (auto)** subito a fianco dei ⋯ in alto a destra della scheda.
+3. Aspetta i passaggi 1/6…6/6 (li vedi nel toast in basso e nel pannello): il modulo si apre già compilato.
+4. Ricontrolla i campi e clicca tu **Invia segnalazione**. Fine — HR impazzito. 😈
+
+### Note e limitazioni
+
+- Funziona solo sulle **pagine di dettaglio** degli annunci (`/jobs/view/…`), non sulle card degli elenchi.
+- Lo script **non invia mai** la segnalazione da solo e **non** spunta la casella "segnalatore
+  attendibile DSA": quella resta come la lasci tu. Spunta solo la conferma finale di accuratezza.
+- LinkedIn cambia spesso il suo HTML: lo script cerca gli elementi per testo visibile e
+  `aria-label`, non per classi CSS. Se un passaggio non trova qualcosa, si ferma lasciando il
+  dialog aperto e scrive il motivo nel pannello/toast: correggi a mano oppure riprova più tardi.
+- Uso personale: la segnalazione parte solo con il tuo clic, quando hai verificato che sia
+  accurata e completa. Non è affiliato a LinkedIn né a Tampermonkey; usalo a tua responsabilità.
+
+---
+
+## 🇬🇧 English
+
+### What it is
+
+From 7 June 2026, job postings must state the starting salary or the expected pay range
+(Art. 5 of Legislative Decree 96/2026, implementing EU Directive 2023/970 on pay transparency).
+This script reports postings that don't:
+
+1. it adds a blue **⚑ Segnala (auto)** button next to the ⋯ menu in the job header;
+2. on click it opens the ⋯ menu, selects "Report this job", **Illegal content**, then **Continue**;
+3. it fills the form: Country = **Italy**, category = **Other**, details = the configured message,
+   email = your configured email, and ticks **only** the final confirmation box
+   ("…my report is accurate and complete");
+4. it stops: you review everything and click **Submit report** yourself.
+
+By default the details message is (in Italian, as the form is meant for Italian reports):
+
+> Dal 7 giugno 2026 gli annunci di lavoro devono indicare la retribuzione iniziale o la fascia
+> retributiva prevista, come stabilito dall'art. 5 del D.Lgs. 96/2026, che attua la Direttiva
+> UE 2023/970 sulla trasparenza retributiva.
+
+### Requirements
+
+- A browser with the **Tampermonkey** extension installed (the userscript manager that runs the script):
+  - **Chrome** (and Chromium): [Tampermonkey on the Chrome Web Store](https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo)
+  - **Firefox**: [Tampermonkey on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/tampermonkey/)
+- A LinkedIn account to open job postings (detail pages `/jobs/view/…` only).
+
+### Installation
+
+1. Install Tampermonkey from the links above; its icon appears in the browser toolbar.
+2. Install the script either way:
+   - **From file**: open the Tampermonkey Dashboard → Utilities section → *Import from file*,
+     and pick `linkedin-segnala-offerta-lavoro.user.js`;
+   - **By pasting the code**: open the script file, copy everything, then in the Dashboard create
+     a new script ("+" / *Add a new script*), paste and save with Ctrl+S.
+3. If the script never runs on Chrome, open the Tampermonkey extension page in Chrome's extensions
+   list and enable **"Allow user scripts"**.
+
+### Configuration (once)
+
+Open any LinkedIn job posting and click **⚙ Config segnalazione** at the bottom left:
+
+- **Message**: the text placed in the "any other details" field. You can edit it and save.
+- **Email**: your email to receive the outcome notification (may stay empty).
+
+Message and email are stored **only** in Tampermonkey's local storage in this browser:
+they are **never written into the script file or this repo**. Click **Save** to store them.
+
+### Usage
+
+1. Open a job detail page (`/jobs/view/…`).
+2. Click the blue **⚑ Segnala (auto)** button right next to the ⋯ at the top right of the job card.
+3. Wait for steps 1/6…6/6 (shown in the toast at the bottom and in the panel): the form opens pre-filled.
+4. Review the fields and click **Submit report** yourself. Done — HR going crazy. 😈
+
+### Notes and limitations
+
+- Works only on job **detail pages** (`/jobs/view/…`), not on cards in search/list pages.
+- The script **never submits** the report on its own and **never** ticks the "trusted flagger (DSA)"
+  box: that one stays as you leave it. It ticks only the final accuracy confirmation.
+- LinkedIn changes its HTML often: the script looks elements up by visible text and `aria-label`,
+  not by CSS classes. If a step can't find something, it stops leaving the dialog open and writes
+  the reason in the panel/toast: fix it by hand or try again later.
+- Personal use: a report is only sent with your click, after you've checked it is accurate and
+  complete. Not affiliated with LinkedIn or Tampermonkey; use at your own responsibility.
+
+---
+
+MIT License — vedi [LICENSE](LICENSE) / see [LICENSE](LICENSE).
