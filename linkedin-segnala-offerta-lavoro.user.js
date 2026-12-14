@@ -1,15 +1,18 @@
 // ==UserScript==
 // @name         LinkedIn – Segnala offerta di lavoro (contenuto illegale)
-// @namespace    local.linkedin.segnala-offerta
-// @version      0.4.0
+// @namespace    https://github.com/raizer88/fai-impazzire-hr
+// @version      0.5.0
 // @description  Pulsante accanto al menu ⋯ dell'annuncio: apre la segnalazione, sceglie "Contenuto illegale" e compila il modulo. Si ferma PRIMA dell'invio.
-// @author       panza
+// @author       raizer88
 // @match        *://*.linkedin.com/jobs/view/*
 // @run-at       document-idle
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_addStyle
 // @grant        GM_registerMenuCommand
+// @license      MIT
+// @downloadURL  https://raw.githubusercontent.com/raizer88/fai-impazzire-hr/main/linkedin-segnala-offerta-lavoro.user.js
+// @updateURL    https://raw.githubusercontent.com/raizer88/fai-impazzire-hr/main/linkedin-segnala-offerta-lavoro.user.js
 // @noframes
 // ==/UserScript==
 
@@ -18,21 +21,26 @@
  * -------------
  * Solo sulle pagine di dettaglio annuncio (/jobs/view/<id>):
  *  1. aggiunge un pulsante "⚑ Segnala (auto)" subito dopo il pulsante ⋯;
- *  2. al clic: apre il menu ⋯, sceglie "Segnala offerta di lavoro",
- *     poi "Contenuto illegale", poi "Avanti";
+ *  2. al clic: apre il menu ⋯ (se non è già aperto), sceglie "Segnala offerta
+ *     di lavoro", poi "Contenuto illegale", poi "Avanti";
  *  3. nel modulo compila: Paese = Italia, categoria = Altro, dettagli =
  *     messaggio configurato, email = email configurata, e spunta SOLO la
  *     casella finale di conferma ("…la mia segnalazione è accurata e
  *     completa"). La casella "segnalatore attendibile DSA" NON viene toccata;
  *  4. SI FERMA: l'invio ("Invia segnalazione") lo clicchi tu dopo un controllo.
  *
- * Pannello di configurazione: pulsante "⚙ Config" in basso a destra
- * (o voce di menu di Tampermonkey). Messaggio ed email sono salvati con
- * GM_setValue/GM_getValue, cioè restano SOLO in Tampermonkey su questo
- * browser: nel file .user.js non c'è nessuna email, solo il testo di default.
+ * Se un tentativo precedente ha lasciato un dialog aperto, il clic successivo
+ * lo chiude (pulsante X o dialog.close()) e riparte da capo.
  *
- * Gli elementi vengono cercati per testo visibile / aria-label (italiano,
- * con ripiego inglese), non per classi CSS: le classi di LinkedIn cambiano
+ * Pannello di configurazione: pulsante "⚙ Config segnalazione" in basso a
+ * SINISTRA (o voce nel menu di Tampermonkey). Messaggio ed email sono salvati
+ * con GM_setValue/GM_getValue, cioè restano nello storage di Tampermonkey su
+ * questo browser: nel file .user.js non c'è nessuna email, solo il testo di
+ * default. Se hai attivato la sincronizzazione di Tampermonkey i valori
+ * possono essere sincronizzati tra i tuoi dispositivi.
+ *
+ * Gli elementi vengono cercati per testo visibile / aria-label (italiano, con
+ * ripiego inglese), non per classi CSS: le classi di LinkedIn cambiano
  * spesso, i testi molto meno. Se un passaggio non trova un elemento, lo
  * script si ferma, lascia il dialog com'è e scrive il motivo nel pannello.
  *
@@ -40,17 +48,25 @@
  * pagina (14/12/2026); il flusso completo non è ancora stato eseguito dal
  * vivo. Se un passaggio si ferma, guarda il messaggio nel pannello/toast.
  *
- * v0.4.0 — dal DOM reale: il ⋯ ha aria-label "Altre opzioni" (il titolo
- * annuncio è un <p>, niente <h1>: ancore su pulsante "Candidati" e titolo
- * da document.title); dialog cercato anche come <dialog> nativo; campi del
- * modulo presi anche per aria-label (select native, checkbox di conferma).
- *
- * v0.3.0 — apertura/chiusura del pannello (e del toast) via display inline
- * esplicito invece dell'attributo hidden: il CSS della pagina lo scavalcava
- * e "Chiudi" non chiudeva. v0.2.0 — pannello: stili inline su ogni elemento
- * (il foglio CSS veniva ostacolato dalla pagina) e pulsante/pannello
- * spostati in basso a SINISTRA (il dock "Messaggistica" copriva il
- * pulsante in basso a destra).
+ * Cronologia:
+ *  v0.5.0 — waitFor riporta l'ultimo errore; chiusura automatica di un dialog
+ *           già aperto e ripresa pulita; verifiche sui campi compilati invece
+ *           di sleep ciechi; doppio click evitato sulla conferma; selettori
+ *           bilingui; CSS ripulito e reso valido; metadati aggiornati
+ *           (updateURL/downloadURL/license); toast accessibile; stile
+ *           reiniettato se rimosso; commento pannello aggiornato.
+ *  v0.4.0 — dal DOM reale: il ⋯ ha aria-label "Altre opzioni" (il titolo
+ *           annuncio è un <p>, niente <h1>: ancore su pulsante "Candidati" e
+ *           titolo da document.title); dialog cercato anche come <dialog>
+ *           nativo; campi del modulo presi anche per aria-label (select
+ *           native, checkbox di conferma).
+ *  v0.3.0 — apertura/chiusura del pannello (e del toast) via display inline
+ *           esplicito invece dell'attributo hidden: il CSS della pagina lo
+ *           scavalcava e "Chiudi" non chiudeva.
+ *  v0.2.0 — pannello di configurazione: stili inline su ogni elemento (il
+ *           foglio CSS veniva ostacolato dalla pagina) e pulsante/pannello
+ *           spostati in basso a SINISTRA (il dock "Messaggistica" copriva il
+ *           pulsante in basso a destra).
  */
 
 (function () {
@@ -64,11 +80,14 @@
   const FAB_ID = 'tm-li-segnala-fab';
   const PANEL_ID = 'tm-li-segnala-panel';
   const TOAST_ID = 'tm-li-segnala-toast';
+  const STYLE_ID = 'tm-li-segnala-style';
   const STEP_TIMEOUT = 9000;
+  const MENU_ITEMS = ['Segnala offerta di lavoro', 'Report this job', 'Segnala annuncio'];
 
   let running = false;
   let toastTimer = null;
-  let styleAdded = false;
+  let styleEl = null;
+  let gmStyleAttempted = false;
 
   const memStore = {}; // ripiego fuori da Tampermonkey (anteprima/console)
   function storeGet(key, fallback) {
@@ -108,11 +127,19 @@
   async function waitFor(fn, desc, timeout) {
     const limit = timeout || STEP_TIMEOUT;
     const t0 = Date.now();
+    let lastErr = null;
     for (;;) {
-      let v = null;
-      try { v = fn(); } catch (e) { v = null; }
-      if (v) return v;
-      if (Date.now() - t0 > limit) throw new Error('timeout: non trovato — ' + desc);
+      try {
+        const v = fn();
+        if (v) return v;
+        lastErr = null;
+      } catch (e) {
+        lastErr = e;
+      }
+      if (Date.now() - t0 > limit) {
+        const detail = lastErr ? ' (ultimo errore: ' + (lastErr.message || lastErr) + ')' : '';
+        throw new Error('timeout: non trovato — ' + desc + detail);
+      }
       await sleep(100);
     }
   }
@@ -154,6 +181,13 @@
   }
 
   // ------------------------------ stato / messaggi --------------------------
+  const TOAST_STYLE =
+    'display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:20px;' +
+    'z-index:2147483647;max-width:min(92vw,640px);padding:10px 16px;border-radius:10px;' +
+    'color:#fff;font-family:inherit;font-size:14px;line-height:1.45;' +
+    'box-shadow:0 6px 24px rgba(0,0,0,.4);text-align:center;' +
+    'background:rgba(25,25,25,.94);';
+
   function setStatus(msg, kind) {
     console.log('[SegnalaLinkedIn] ' + msg);
     const st = document.getElementById('tm-li-seg-panel-status');
@@ -164,12 +198,16 @@
     }
     let toast = document.getElementById(TOAST_ID);
     if (!toast) {
-      toast = document.createElement('div');
+      toast = h('div', TOAST_STYLE);
       toast.id = TOAST_ID;
+      toast.setAttribute('role', 'status');
+      toast.setAttribute('aria-live', 'polite');
       document.body.appendChild(toast);
     }
     toast.textContent = msg;
     toast.dataset.kind = kind || 'info';
+    toast.style.background =
+      kind === 'err' ? '#b00020' : kind === 'ok' ? '#1b5e20' : 'rgba(25,25,25,.94)';
     toast.hidden = false;
     toast.style.display = 'block';
     if (toastTimer) clearTimeout(toastTimer);
@@ -180,59 +218,44 @@
   }
 
   // --------------------------------- CSS ------------------------------------
+  // Solo regole che non si possono mettere inline (hover/disabled). Tutto il
+  // resto (pannello, FAB, toast, campi) è in stile inline, così il CSS della
+  // pagina non può scavalcare nulla.
   function ensureStyle() {
-    if (styleAdded || document.getElementById('tm-li-segnala-style')) { styleAdded = true; return; }
+    if (styleEl && styleEl.isConnected) return;
     const css = `
-      .tm-li-segnala-btn{display:inline-flex;align-items:center;gap:6px;margin-left:8px;
-        padding:6px 14px;border-radius:999px;border:1px solid #0a66c2;background:#0a66c2;
-        color:#fff;font:600 13px/1.2 inherit;cursor:pointer;vertical-align:middle;white-space:nowrap}
-      .tm-li-segnala-btn:hover:not(:disabled){background:#004182;border-color:#004182}
-      .tm-li-segnala-btn:disabled{opacity:.6;cursor:wait}
-      #${FAB_ID}{position:fixed;left:16px;bottom:16px;z-index:999999;padding:8px 14px;
-        border-radius:999px;border:1px solid #0a66c2;background:#fff;color:#0a66c2;
-        font:600 13px/1.2 inherit;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25)}
-      #${FAB_ID}:hover{background:#eef4fb}
-      #${PANEL_ID}{position:fixed;left:16px;bottom:64px;z-index:999999;width:370px;
-        max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);overflow:auto;
-        background:#fff;color:#191919;border:1px solid rgba(0,0,0,.2);border-radius:12px;
-        box-shadow:0 8px 32px rgba(0,0,0,.35);padding:14px 16px;font:14px/1.45 inherit}
-      #${PANEL_ID} h2{font-size:15px;margin:0 0 4px}
-      #${PANEL_ID} label{display:block;font-weight:600;margin:12px 0 4px;font-size:13px}
-      #${PANEL_ID} textarea,#${PANEL_ID} input{width:100%;box-sizing:border-box;padding:8px;
-        border:1px solid rgba(0,0,0,.45);border-radius:6px;font:14px/1.45 inherit;background:#fff}
-      #${PANEL_ID} .tm-li-row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-      #${PANEL_ID} button{padding:7px 14px;border-radius:999px;cursor:pointer;
-        font:600 13px/1.2 inherit;border:1px solid #0a66c2}
-      #${PANEL_ID} .tm-li-primary{background:#0a66c2;color:#fff}
-      #${PANEL_ID} .tm-li-ghost{background:#fff;color:#0a66c2}
-      #${PANEL_ID} .tm-li-note{font-size:12px;color:rgba(0,0,0,.65);margin-top:8px}
-      #tm-li-seg-panel-status{margin-top:12px;padding:8px 10px;border-radius:8px;
-        background:#eef4fb;font-size:13px;white-space:pre-wrap}
-      #tm-li-seg-panel-status[data-kind="err"]{background:#fdecec}
-      #tm-li-seg-panel-status[data-kind="ok"]{background:#e6f4e6}
-      #${TOAST_ID}{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;
-        z-index:999999;max-width:min(92vw,640px);padding:10px 16px;border-radius:10px;
-        background:rgba(25,25,25,.94);color:#fff;font:14px/1.45 inherit;
-        box-shadow:0 6px 24px rgba(0,0,0,.4);text-align:center}
-      #${TOAST_ID}[data-kind="err"]{background:#b00020}
-      #${TOAST_ID}[data-kind="ok"]{background:#1b5e20}
+      .tm-li-segnala-btn:hover:not(:disabled){background:#004182 !important;border-color:#004182 !important}
+      .tm-li-segnala-btn:disabled{opacity:.6 !important;cursor:wait !important}
+      #${FAB_ID}:hover{background:#eef4fb !important}
+      #${PANEL_ID} button:hover{filter:brightness(.96)}
     `;
     // GM_addStyle inietta il CSS bypassando la CSP della pagina; ripiego <style>.
     if (typeof GM_addStyle === 'function') {
-      try { GM_addStyle(css); styleAdded = true; return; } catch (e) { /* ripiego sotto */ }
+      try {
+        const el = GM_addStyle(css);
+        if (el && el.nodeType === 1 && el.isConnected) {
+          styleEl = el;
+          return;
+        }
+        if (!gmStyleAttempted) {
+          gmStyleAttempted = true; // il CSS è stato iniettato ma non possiamo tenerne traccia
+          return;
+        }
+      } catch (e) { /* ripiego sotto */ }
     }
-    const style = document.createElement('style');
-    style.id = 'tm-li-segnala-style';
-    style.textContent = css;
-    (document.head || document.documentElement).appendChild(style);
-    styleAdded = true;
+    let el = document.getElementById(STYLE_ID);
+    if (!el) {
+      el = document.createElement('style');
+      el.id = STYLE_ID;
+      el.textContent = css;
+      (document.head || document.documentElement).appendChild(el);
+    }
+    styleEl = el;
   }
 
   // --------------------------- pannello di config ---------------------------
-  // NB: gli stili qui sono INLINE su ogni elemento, di proposito: affidarsi
-  // solo al foglio CSS iniettato faceva collassare i campi nella pagina
-  // (textarea/input a altezza zero). Pulsante e pannello stanno in basso a
-  // SINISTRA: a destra il dock "Messaggistica" copriva il pulsante.
+  // NB: gli stili qui sono INLINE su ogni elemento, di proposito: il foglio
+  // CSS iniettato non è affidabile sui campi di questa pagina.
   function h(tag, cssText, text) {
     const e = document.createElement(tag);
     if (cssText) e.style.cssText = cssText;
@@ -248,16 +271,17 @@
   const FAB_STYLE =
     'position:fixed;left:16px;bottom:16px;z-index:2147483647;padding:8px 14px;' +
     'border-radius:999px;border:1px solid #0a66c2;background:#fff;color:#0a66c2;' +
-    'font-size:13px;font-weight:600;cursor:pointer;pointer-events:auto;' +
+    'font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;pointer-events:auto;' +
     'box-shadow:0 2px 10px rgba(0,0,0,.25);';
   const NOTE_STYLE = 'font-size:12px;color:rgba(0,0,0,.65);margin-top:8px;';
   const LABEL_STYLE = 'display:block;font-weight:600;margin:12px 0 4px;font-size:13px;';
   const FIELD_STYLE =
     'display:block;width:100%;box-sizing:border-box;padding:8px;' +
     'border:1px solid rgba(0,0,0,.55);border-radius:6px;background:#fff;color:#191919;' +
-    'font-size:14px;line-height:1.45;';
+    'font-family:inherit;font-size:14px;line-height:1.45;';
   const BTN_STYLE =
-    'padding:7px 14px;border-radius:999px;cursor:pointer;font-size:13px;font-weight:600;';
+    'padding:7px 14px;border-radius:999px;cursor:pointer;font-family:inherit;' +
+    'font-size:13px;font-weight:600;';
 
   function ensureFab() {
     let fab = document.getElementById(FAB_ID);
@@ -316,12 +340,14 @@
 
     const note = h('div', NOTE_STYLE,
       'Messaggio ed email vengono salvati da Tampermonkey (GM storage) solo su ' +
-      'questo browser: non sono scritti nel file dello script.');
+      'questo browser (se attivi la sincronizzazione di Tampermonkey possono ' +
+      'sincronizzarsi tra i tuoi dispositivi): non sono scritti nel file dello script.');
     const status = h('div',
       'margin-top:12px;padding:8px 10px;border-radius:8px;background:#eef4fb;' +
       'font-size:13px;white-space:pre-wrap;', 'Pronto.');
     status.id = 'tm-li-seg-panel-status';
     status.dataset.kind = 'info';
+    status.setAttribute('aria-live', 'polite');
 
     panel.append(
       h('h2', 'font-size:15px;margin:0 0 4px;', 'Segnalazione LinkedIn — configura'),
@@ -369,11 +395,17 @@
   // Pulsante "Candidati" dell'annuncio: unico nella scheda, ottima àncora.
   function findApplyEl() {
     const els = Array.from(document.querySelectorAll('a, button'));
-    return els.find((el) =>
-      isVisible(el) &&
-      (norm(el.textContent) === 'candidati' ||
-        norm(el.getAttribute('aria-label') || '').indexOf('candidati sul sito') === 0)
-    ) || null;
+    return els.find((el) => {
+      if (!isVisible(el)) return false;
+      const text = norm(el.textContent);
+      const label = norm(el.getAttribute('aria-label') || '');
+      return (
+        text === 'candidati' ||
+        text === 'apply' ||
+        label.indexOf('candidati sul sito') === 0 ||
+        label.indexOf('apply on company') === 0
+      );
+    }) || null;
   }
 
   // Titolo annuncio: nella pagina reale è un <p> (niente <h1>); il suo testo
@@ -437,12 +469,17 @@
     btn.style.cssText =
       'display:inline-flex;align-items:center;gap:6px;margin-left:8px;flex-shrink:0;' +
       'padding:6px 14px;border-radius:999px;border:1px solid #0a66c2;background:#0a66c2;' +
-      'color:#fff;font-size:13px;font-weight:600;cursor:pointer;vertical-align:middle;white-space:nowrap;';
+      'color:#fff;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;' +
+      'vertical-align:middle;white-space:nowrap;';
     btn.innerHTML = '<span aria-hidden="true">⚑</span><span>Segnala (auto)</span>';
     btn.title =
       'Apre la segnalazione "Contenuto illegale", la compila e si ferma prima dell\'invio';
     btn.setAttribute('aria-label', 'Segnala offerta di lavoro (automatico, si ferma prima dell’invio)');
-    btn.addEventListener('click', () => { runReport(); });
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      runReport();
+    });
     more.insertAdjacentElement('afterend', btn);
     return true;
   }
@@ -456,7 +493,7 @@
           .some((t) => norm(el.textContent).indexOf(t) !== -1)
     );
     for (const h of heads) {
-      let dlg = h.closest('dialog') || h.closest('[role="dialog"]') || h.closest('[aria-modal="true"]');
+      const dlg = h.closest('dialog') || h.closest('[role="dialog"]') || h.closest('[aria-modal="true"]');
       if (dlg) return dlg;
       let anc = h.parentElement;
       for (let i = 0; i < 7 && anc; i++) {
@@ -467,6 +504,26 @@
     const anyDlg = Array.from(document.querySelectorAll('dialog[open], [role="dialog"], [aria-modal="true"]'))
       .filter(isVisible);
     return anyDlg[0] || null;
+  }
+
+  function closeReportDialog() {
+    const dlg = findReportDialog();
+    if (!dlg) return false;
+    const btn =
+      dlg.querySelector('button[data-dialog-dismiss]') ||
+      Array.from(dlg.querySelectorAll('button')).find((b) =>
+        /^(chiudi|close|dismiss)$/.test(norm(b.getAttribute('aria-label') || ''))
+      );
+    if (btn && isVisible(btn)) {
+      clickEl(btn);
+      return true;
+    }
+    if (dlg.tagName === 'DIALOG' && typeof dlg.close === 'function') {
+      try { dlg.close(); return true; } catch (e) { /* sotto */ }
+    }
+    throw new Error(
+      'non riesco a chiudere il dialog già aperto: chiudilo a mano (X o Esc) e riprova'
+    );
   }
 
   // Elemento (label/p/span/…) che inizia con uno degli hint di testo.
@@ -505,9 +562,7 @@
     let control =
       (ariaSelector && dialog.querySelector(ariaSelector)) ||
       findControlByLabel(dialog, hints, 'select') ||
-      findControlByLabel(dialog, hints, '[role="combobox"]') ||
-      dialog.querySelectorAll('select')[orderIndex] ||
-      findControlByLabel(dialog, hints, 'button');
+      findControlByLabel(dialog, hints, '[role="combobox"]');
     if (!control) control = dialog.querySelectorAll('select')[orderIndex] || null;
     if (!control) throw new Error('tendina non trovata: ' + nome);
 
@@ -525,6 +580,12 @@
       }
       setNativeValue(control, opt.value);
       await sleep(250);
+      if (control.value !== opt.value) {
+        throw new Error(
+          'la tendina "' + nome + '" non ha mantenuto il valore "' + optionTexts[0] +
+          '" (valore attuale: ' + JSON.stringify(control.value) + ')'
+        );
+      }
       return;
     }
 
@@ -540,14 +601,21 @@
     await sleep(250);
   }
 
-  function setTextValue(el, value) {
-    el.scrollIntoView({ block: 'center', inline: 'nearest' });
+  async function fillField(el, value, desc) {
+    try { el.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) {}
     try { el.focus({ preventScroll: true }); } catch (e) {}
     setNativeValue(el, value);
+    await sleep(250);
+    if (el.value !== value) {
+      throw new Error(
+        'il campo "' + desc + '" non ha mantenuto il valore impostato ' +
+        '(valore attuale: ' + JSON.stringify(el.value) + ')'
+      );
+    }
   }
 
-  // Testo "umano" associato a una casella: label for/id, label contenente,
-  // o contenitore immediato (solo se corto, per non prendere tutto il dialog).
+  // Testo "umano" associato a una casella: aria-label, label for/id, label
+  // contenente, o contenitore immediato (solo se corto).
   function associatedText(root, control) {
     const parts = [];
     const aria = norm(control.getAttribute('aria-label') || '');
@@ -570,12 +638,16 @@
   // Spunta SOLO la conferma finale; la casella DSA ("segnalatore attendibile")
   // non contiene il testo cercato e resta dov'è.
   async function checkConfirmation(dialog) {
-    let target = dialog.querySelector('input[type="checkbox"][aria-label*="accurata e completa"]');
+    let target = dialog.querySelector(
+      'input[type="checkbox"][aria-label*="accurata e completa" i], ' +
+      'input[type="checkbox"][aria-label*="accurate and complete" i]'
+    );
     if (!target) {
       const boxes = Array.from(dialog.querySelectorAll('input[type="checkbox"], [role="checkbox"]'));
       target = boxes.find((b) => {
         const t = associatedText(dialog, b);
-        return /accurata e completa/.test(t) && !/segnalatore attendibile/.test(t);
+        return /accurata e completa|accurate and complete/.test(t) &&
+          !/segnalatore attendibile|trusted flagger/.test(t);
       });
     }
     if (!target) {
@@ -587,7 +659,7 @@
     const isChecked = (el) =>
       el.tagName === 'INPUT' ? el.checked : el.getAttribute('aria-checked') === 'true';
     if (isChecked(target)) return;
-    target.scrollIntoView({ block: 'center', inline: 'nearest' });
+    try { target.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) {}
     await sleep(150);
     let clickable = target;
     if (target.id) {
@@ -597,12 +669,12 @@
       clickable = target.closest('label');
     }
     clickEl(clickable);
-    await sleep(300);
-    if (!isChecked(target)) {
-      clickEl(target);
-      await sleep(300);
-    }
-    if (!isChecked(target)) throw new Error('la casella di conferma non si è spuntata');
+    try {
+      await waitFor(() => isChecked(target), 'casella di conferma spuntata', 1500);
+      return;
+    } catch (e) { /* secondo tentativo: click diretto sull'input */ }
+    clickEl(target);
+    await waitFor(() => isChecked(target), 'casella di conferma spuntata (secondo tentativo)', 1500);
   }
 
   // ------------------------------ flusso completo ---------------------------
@@ -620,26 +692,40 @@
     try {
       const cfg = getCfg();
 
-      setStatus('1/6 — Apro il menu ⋯ dell\'annuncio…');
-      const more = await waitFor(() => findMoreButton(), 'pulsante ⋯ (menu azioni)');
-      clickEl(more);
-      await sleep(500);
+      // Se un tentativo precedente ha lasciato il dialog aperto, lo chiudo e riparto.
+      if (findReportDialog()) {
+        setStatus('Trovato un dialog già aperto: lo chiudo e riparto…');
+        closeReportDialog();
+        await waitFor(() => !findReportDialog(), 'chiusura del dialog già aperto', 4000);
+        await sleep(300);
+      }
 
-      setStatus('2/6 — Seleziono "Segnala offerta di lavoro"…');
-      const item = await waitFor(
-        () => findByExactText(document, ['Segnala offerta di lavoro', 'Report this job', 'Segnala annuncio']),
-        'voce "Segnala offerta di lavoro" nel menu'
-      );
+      let item = findByExactText(document, MENU_ITEMS);
+      if (!item) {
+        setStatus('1/6 — Apro il menu ⋯ dell\'annuncio…');
+        const more = await waitFor(() => findMoreButton(), 'pulsante ⋯ (menu azioni)');
+        clickEl(more);
+        setStatus('2/6 — Seleziono "Segnala offerta di lavoro"…');
+        item = await waitFor(
+          () => findByExactText(document, MENU_ITEMS),
+          'voce "Segnala offerta di lavoro" nel menu'
+        );
+      } else {
+        setStatus('2/6 — Seleziono "Segnala offerta di lavoro"…');
+      }
       clickEl(item);
 
       setStatus('3/6 — Scelgo "Contenuto illegale"…');
       let dialog = await waitFor(() => findReportDialog(), 'dialog di segnalazione');
       const pill = await waitFor(
-        () => findByExactText(findReportDialog() || dialog, ['Contenuto illegale', 'Illegal content'], 'button, a, [role="button"], [role="radio"], label'),
+        () => findByExactText(
+          findReportDialog() || dialog,
+          ['Contenuto illegale', 'Illegal content'],
+          'button, a, [role="button"], [role="radio"], label'
+        ),
         'scelta "Contenuto illegale"'
       );
       clickEl(pill);
-      await sleep(400);
 
       setStatus('4/6 — Clicco "Avanti"…');
       const avanti = await waitFor(() => {
@@ -654,34 +740,44 @@
         return d && d.querySelector('select, [role="combobox"], textarea') ? d : null;
       }, 'modulo "Contenuto illegale" (seconda schermata)', STEP_TIMEOUT + 3000);
 
-      await pickDropdown(dialog, ["Dov'è illegale", 'Dove è illegale', 'Seleziona un paese'], 0, ['Italia', 'Italy'], 'Paese', 'select[aria-label*="illegale"]');
-      await sleep(300);
-      await pickDropdown(dialog, ['Seleziona la categoria di contenuti illegali', 'Categoria'], 1, ['Altro', 'Other'], 'categoria', 'select[aria-label*="categoria"]');
+      await pickDropdown(
+        dialog,
+        ["Dov'è illegale", 'Dove è illegale', 'Seleziona un paese', 'Where is it illegal'],
+        0,
+        ['Italia', 'Italy'],
+        'Paese',
+        'select[aria-label*="illegale" i], select[aria-label*="illegal" i]'
+      );
+      await pickDropdown(
+        dialog,
+        ['Seleziona la categoria di contenuti illegali', 'Categoria', 'Select the category', 'Category'],
+        1,
+        ['Altro', 'Other'],
+        'categoria',
+        'select[aria-label*="categoria" i], select[aria-label*="category" i]'
+      );
 
       const ta =
-        dialog.querySelector('textarea[aria-label*="altri dettagli"]') ||
+        dialog.querySelector('textarea[aria-label*="altri dettagli" i], textarea[aria-label*="other details" i]') ||
         findControlByLabel(dialog, ['Ci sono altri dettagli'], 'textarea') ||
-        dialog.querySelectorAll('textarea')[0];
+        dialog.querySelector('textarea');
       if (!ta) throw new Error('area di testo dei dettagli non trovata');
-      setTextValue(ta, cfg.message);
-      await sleep(200);
+      await fillField(ta, cfg.message, 'dettagli');
 
       const emailInput =
-        dialog.querySelector('input[aria-label*="Indirizzo email"]') ||
+        dialog.querySelector('input[aria-label*="Indirizzo email" i], input[aria-label*="email address" i], input[type="email"]') ||
         findControlByLabel(dialog, ['Indirizzo email'], 'input:not([type="checkbox"]):not([type="radio"])') ||
-        dialog.querySelector('input[type="email"]') ||
         Array.from(dialog.querySelectorAll('input')).find((i) =>
           /@/.test(i.getAttribute('placeholder') || '')
         ) ||
         null;
       if (emailInput && cfg.email) {
-        setTextValue(emailInput, cfg.email);
+        await fillField(emailInput, cfg.email, 'email');
       } else if (emailInput) {
         warnings.push('email vuota nel pannello: il campo email resta vuoto (compilalo a mano se vuoi la notifica di esito)');
       } else {
         warnings.push('campo email non trovato nel modulo');
       }
-      await sleep(200);
 
       setStatus('6/6 — Spunto la casella di conferma finale…');
       await checkConfirmation(dialog);
@@ -695,7 +791,7 @@
       console.error('[SegnalaLinkedIn]', err);
       setStatus(
         'Si è fermato: ' + (err && err.message ? err.message : err) +
-        '\nIl dialog è lasciato com\'è: correggi a mano oppure riprova.',
+        '\nIl dialog è lasciato com\'è: correggi a mano oppure riprova (al nuovo avvio lo script lo chiude e riparte).',
         'err'
       );
     } finally {
@@ -722,6 +818,7 @@
       scheduled = true;
       setTimeout(() => {
         scheduled = false;
+        ensureStyle();
         buildPanel(); // ricrea anche il FAB se LinkedIn lo ha rimosso
         injectButton();
       }, 250);

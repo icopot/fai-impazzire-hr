@@ -47,9 +47,14 @@ Per impostazione predefinita il messaggio dei dettagli è:
 ### Installazione
 
 1. Installa Tampermonkey dal link qui sopra; nella barra del browser compare la sua icona.
-2. Installa lo script in uno dei due modi:
+2. Installa lo script. Il modo più rapido è il link diretto:
+   **[installa da GitHub](https://raw.githubusercontent.com/raizer88/fai-impazzire-hr/main/linkedin-segnala-offerta-lavoro.user.js)**
+   (con Tampermonkey attivo si apre la finestra di installazione; da lì Tampermonkey
+   controlla anche gli aggiornamenti).
+   In alternativa:
    - **Da file**: apri la Dashboard di Tampermonkey → sezione Utilities/Utilità → *Import from file*,
-     e seleziona `linkedin-segnala-offerta-lavoro.user.js`;
+     e seleziona `linkedin-segnala-offerta-lavoro.user.js` (verifica che accetti un `.user.js` sciolto;
+     in caso contrario usa il link diretto o incolla il codice);
    - **Incollando il codice**: apri il file dello script, copia tutto il contenuto, poi nella
      Dashboard crea un nuovo script ("+" / *Add a new script*), incolla e salva con Ctrl+S.
 3. Se su Chrome lo script non parte mai, apri la pagina dell'estensione Tampermonkey tra le
@@ -62,8 +67,10 @@ Apri un annuncio LinkedIn e clicca **⚙ Config segnalazione** in basso a sinist
 - **Messaggio**: il testo messo nel campo "Ci sono altri dettagli…". Puoi modificarlo e salvarlo.
 - **Email**: la tua email per ricevere la notifica sull'esito (può restare vuota).
 
-Messaggio ed email sono salvati **solo** nello storage locale di Tampermonkey, in questo browser:
-**non sono mai scritti nel file dello script né nel repo**. Premi **Salva** per memorizzarli.
+Messaggio ed email sono salvati nello storage di Tampermonkey di questo browser: **non sono mai
+scritti nel file dello script né nel repo**. Se hai attivato la sincronizzazione di Tampermonkey
+(Google Drive, OneDrive, ecc.) i valori possono sincronizzarsi tra i tuoi dispositivi. Premi
+**Salva** per memorizzarli.
 
 ### Uso
 
@@ -79,7 +86,8 @@ Messaggio ed email sono salvati **solo** nello storage locale di Tampermonkey, i
   attendibile DSA": quella resta come la lasci tu. Spunta solo la conferma finale di accuratezza.
 - LinkedIn cambia spesso il suo HTML: lo script cerca gli elementi per testo visibile e
   `aria-label`, non per classi CSS. Se un passaggio non trova qualcosa, si ferma lasciando il
-  dialog aperto e scrive il motivo nel pannello/toast: correggi a mano oppure riprova più tardi.
+  dialog aperto e scrive il motivo nel pannello/toast: correggi a mano oppure riprova più tardi
+  (al clic successivo lo script chiude il dialog rimasto aperto e riparte da capo).
 - Uso personale: la segnalazione parte solo con il tuo clic, quando hai verificato che sia
   accurata e completa. Non è affiliato a LinkedIn né a Tampermonkey; usalo a tua responsabilità.
 
@@ -116,9 +124,13 @@ By default the details message is (in Italian, as the form is meant for Italian 
 ### Installation
 
 1. Install Tampermonkey from the links above; its icon appears in the browser toolbar.
-2. Install the script either way:
+2. Install the script. The quickest way is the direct link:
+   **[install from GitHub](https://raw.githubusercontent.com/raizer88/fai-impazzire-hr/main/linkedin-segnala-offerta-lavoro.user.js)**
+   (with Tampermonkey active, its install window opens; Tampermonkey also checks for updates from there).
+   Alternatively:
    - **From file**: open the Tampermonkey Dashboard → Utilities section → *Import from file*,
-     and pick `linkedin-segnala-offerta-lavoro.user.js`;
+     and pick `linkedin-segnala-offerta-lavoro.user.js` (check that it accepts a plain `.user.js`;
+     otherwise use the direct link or paste the code);
    - **By pasting the code**: open the script file, copy everything, then in the Dashboard create
      a new script ("+" / *Add a new script*), paste and save with Ctrl+S.
 3. If the script never runs on Chrome, open the Tampermonkey extension page in Chrome's extensions
@@ -131,8 +143,9 @@ Open any LinkedIn job posting and click **⚙ Config segnalazione** at the botto
 - **Message**: the text placed in the "any other details" field. You can edit it and save.
 - **Email**: your email to receive the outcome notification (may stay empty).
 
-Message and email are stored **only** in Tampermonkey's local storage in this browser:
-they are **never written into the script file or this repo**. Click **Save** to store them.
+Message and email are stored in Tampermonkey's storage for this browser: they are **never written
+into the script file or this repo**. If you enabled Tampermonkey sync (Google Drive, OneDrive,
+etc.) the values may sync across your devices. Click **Save** to store them.
 
 ### Usage
 
@@ -148,7 +161,8 @@ they are **never written into the script file or this repo**. Click **Save** to 
   box: that one stays as you leave it. It ticks only the final accuracy confirmation.
 - LinkedIn changes its HTML often: the script looks elements up by visible text and `aria-label`,
   not by CSS classes. If a step can't find something, it stops leaving the dialog open and writes
-  the reason in the panel/toast: fix it by hand or try again later.
+  the reason in the panel/toast: fix it by hand or try again later (on the next click the script
+  closes the leftover dialog and starts over).
 - Personal use: a report is only sent with your click, after you've checked it is accurate and
   complete. Not affiliated with LinkedIn or Tampermonkey; use at your own responsibility.
 
