@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LinkedIn – Segnala offerta di lavoro (contenuto illegale)
 // @namespace    https://github.com/raizer88/fai-impazzire-hr
-// @version      2.1.1
+// @version      2.1.2
 // @description  Pulsante nella riga "Candidati / Salva" dell'annuncio (vista dettaglio e vista elenco): apre la segnalazione, sceglie "Contenuto illegale" e compila il modulo. Si ferma PRIMA dell'invio.
 // @author       raizer88
 // @match        *://*.linkedin.com/jobs/*
@@ -52,6 +52,9 @@
  * vivo. Se un passaggio si ferma, guarda il messaggio nel pannello/toast.
  *
  * Cronologia:
+ *  v2.1.2 — niente più innerHTML: LinkedIn impone i Trusted Types e
+ *           l'assegnazione bloccava lo script prima di inserire il pulsante.
+ *           Un errore nel primo inserimento non ferma più l'avvio.
  *  v2.1.1 — ancore basate sul pulsante "Salva" (sempre presente) invece che
  *           su "Candidati": risolveva il caso degli annunci con "Candidatura
  *           semplice" (Easy Apply), dove il pulsante non compariva. Aggiunto
@@ -196,6 +199,22 @@
       el.getAttribute('role') === 'option' ? 3 : 4;
     hit.sort((a, b) => prio(a) - prio(b));
     return hit[0];
+  }
+
+  // Etichetta del pulsante costruita via DOM: con i Trusted Types attivi
+  // (CSP di LinkedIn) assegnare una stringa a innerHTML lancia TypeError.
+  function setBtnLabel(btn, text, withFlag) {
+    const nodes = [];
+    if (withFlag) {
+      const flag = document.createElement('span');
+      flag.setAttribute('aria-hidden', 'true');
+      flag.textContent = '⚑';
+      nodes.push(flag);
+    }
+    const label = document.createElement('span');
+    label.textContent = text;
+    nodes.push(label);
+    btn.replaceChildren(...nodes);
   }
 
   // ------------------------------ stato / messaggi --------------------------
@@ -559,7 +578,7 @@
       'padding:6px 14px;border-radius:999px;border:1px solid #0a66c2;background:#0a66c2;' +
       'color:#fff;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;' +
       'vertical-align:middle;white-space:nowrap;';
-    btn.innerHTML = '<span aria-hidden="true">⚑</span><span>Segnala (auto)</span>';
+    setBtnLabel(btn, 'Segnala (auto)', true);
     btn.title =
       'Apre la segnalazione "Contenuto illegale", la compila e si ferma prima dell\'invio';
     btn.setAttribute('aria-label', 'Segnala offerta di lavoro (automatico, si ferma prima dell’invio)');
@@ -793,10 +812,10 @@
     buildPanel();
     running = true;
     const btn = document.getElementById(BTN_ID);
-    const prevLabel = btn ? btn.innerHTML : '';
+											   
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = '<span>Segnalazione in corso…</span>';
+      setBtnLabel(btn, 'Segnalazione in corso…', false);
     }
     const warnings = [];
     try {
@@ -909,7 +928,7 @@
       const b = document.getElementById(BTN_ID);
       if (b) {
         b.disabled = false;
-        b.innerHTML = prevLabel || '<span aria-hidden="true">⚑</span><span>Segnala (auto)</span>';
+        setBtnLabel(b, 'Segnala (auto)', true);
       }
     }
   }
@@ -917,7 +936,7 @@
   // --------------------------------- avvio ----------------------------------
   function init() {
     buildPanel();
-    injectButton();
+    try { injectButton(); } catch (e) { console.error('[SegnalaLinkedIn] inserimento pulsante:', e); }
     if (typeof GM_registerMenuCommand === 'function') {
       GM_registerMenuCommand('Configura segnalazione LinkedIn…', () => togglePanel());
     }
