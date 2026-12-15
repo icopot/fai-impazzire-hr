@@ -812,7 +812,6 @@
     buildPanel();
     running = true;
     const btn = document.getElementById(BTN_ID);
-											   
     if (btn) {
       btn.disabled = true;
       setBtnLabel(btn, 'Segnalazione in corso…', false);
