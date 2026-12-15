@@ -42,7 +42,7 @@ Per impostazione predefinita il messaggio dei dettagli è:
 - Un browser con l'estensione **Tampermonkey** installata (è il gestore di userscript che esegue lo script):
   - **Chrome** (e Chromium): [Tampermonkey su Chrome Web Store](https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo)
   - **Firefox**: [Tampermonkey su Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/tampermonkey/)
-- Un account LinkedIn con cui aprire gli annunci (solo pagine di dettaglio `/jobs/view/…`).
+- Un account LinkedIn con cui aprire gli annunci (pagine `/jobs/…`: dettaglio `/jobs/view/…` oppure vista elenco `/jobs/search-results/…`).
 
 ### Installazione
 
@@ -74,14 +74,16 @@ scritti nel file dello script né nel repo**. Se hai attivato la sincronizzazion
 
 ### Uso
 
-1. Apri la pagina di dettaglio di un annuncio (`/jobs/view/…`).
+1. Apri un annuncio: la pagina di dettaglio (`/jobs/view/…`) oppure la vista elenco (`/jobs/search-results/…`) con un annuncio selezionato.
 2. Clicca il pulsante blu **⚑ Segnala (auto)** nella riga di **Candidati** e **Salva**.
 3. Aspetta i passaggi 1/6…6/6 (li vedi nel toast in basso e nel pannello): il modulo si apre già compilato.
 4. Ricontrolla i campi e clicca tu **Invia segnalazione**. Fine — HR impazzito. 😈
 
 ### Note e limitazioni
 
-- Funziona solo sulle **pagine di dettaglio** degli annunci (`/jobs/view/…`), non sulle card degli elenchi.
+- Funziona sulle **pagine annuncio** con il pannello di dettaglio: sia dettaglio (`/jobs/view/…`) sia
+  vista elenco (`/jobs/search-results/…`). Nella vista elenco il pulsante compare solo nel pannello
+  dell'annuncio selezionato, nella riga **Candidati / Salva**, non sulle card della lista.
 - Lo script **non invia mai** la segnalazione da solo e **non** spunta la casella "segnalatore
   attendibile DSA": quella resta come la lasci tu. Spunta solo la conferma finale di accuratezza.
 - LinkedIn cambia spesso il suo HTML: lo script cerca gli elementi per testo visibile e
@@ -119,7 +121,7 @@ By default the details message is (in Italian, as the form is meant for Italian 
 - A browser with the **Tampermonkey** extension installed (the userscript manager that runs the script):
   - **Chrome** (and Chromium): [Tampermonkey on the Chrome Web Store](https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo)
   - **Firefox**: [Tampermonkey on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/tampermonkey/)
-- A LinkedIn account to open job postings (detail pages `/jobs/view/…` only).
+- A LinkedIn account to open job postings (`/jobs/…` pages: detail `/jobs/view/…` or list view `/jobs/search-results/…`).
 
 ### Installation
 
@@ -149,14 +151,16 @@ etc.) the values may sync across your devices. Click **Save** to store them.
 
 ### Usage
 
-1. Open a job detail page (`/jobs/view/…`).
+1. Open a job: either the detail page (`/jobs/view/…`) or the list view (`/jobs/search-results/…`) with a job selected.
 2. Click the blue **⚑ Segnala (auto)** button in the **Apply** and **Save** button row.
 3. Wait for steps 1/6…6/6 (shown in the toast at the bottom and in the panel): the form opens pre-filled.
 4. Review the fields and click **Submit report** yourself. Done — HR going crazy. 😈
 
 ### Notes and limitations
 
-- Works only on job **detail pages** (`/jobs/view/…`), not on cards in search/list pages.
+- Works on **job pages** with the detail panel: both the detail page (`/jobs/view/…`) and the list view
+  (`/jobs/search-results/…`). In the list view the button appears only in the selected job's panel,
+  in the **Apply / Save** row, not on the job cards.
 - The script **never submits** the report on its own and **never** ticks the "trusted flagger (DSA)"
   box: that one stays as you leave it. It ticks only the final accuracy confirmation.
 - LinkedIn changes its HTML often: the script looks elements up by visible text and `aria-label`,

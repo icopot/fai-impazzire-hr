@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         LinkedIn – Segnala offerta di lavoro (contenuto illegale)
 // @namespace    https://github.com/raizer88/fai-impazzire-hr
-// @version      2.0.1
-// @description  Pulsante nella riga "Candidati / Salva" dell'annuncio: apre la segnalazione, sceglie "Contenuto illegale" e compila il modulo. Si ferma PRIMA dell'invio.
+// @version      2.1.0
+// @description  Pulsante nella riga "Candidati / Salva" dell'annuncio (vista dettaglio e vista elenco): apre la segnalazione, sceglie "Contenuto illegale" e compila il modulo. Si ferma PRIMA dell'invio.
 // @author       raizer88
-// @match        *://*.linkedin.com/jobs/view/*
+// @match        *://*.linkedin.com/jobs/*
 // @run-at       document-idle
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -19,7 +19,8 @@
 /*
  * Come funziona
  * -------------
- * Solo sulle pagine di dettaglio annuncio (/jobs/view/<id>):
+ * Sulle pagine /jobs/* (dettaglio /jobs/view/<id> e vista elenco
+ * /jobs/search-results/ con un annuncio selezionato):
  *  1. aggiunge un pulsante "⚑ Segnala (auto)" nella riga dei pulsanti
  *     "Candidati" / "Salva" (se quella riga non si trova, ripiega accanto
  *     al pulsante ⋯);
@@ -51,6 +52,10 @@
  * vivo. Se un passaggio si ferma, guarda il messaggio nel pannello/toast.
  *
  * Cronologia:
+ *  v2.1.0 — supporto alla vista elenco (/jobs/search-results/): @match
+ *           esteso a /jobs/* e isJobsPage() al posto del solo /jobs/view/;
+ *           il pulsante compare nel pannello dell'annuncio selezionato,
+ *           nella riga Candidati / Salva (nessun pulsante sulle card).
  *  v2.0.1 — pulsante spostato dalla testata (accanto al ⋯) alla riga dei
  *           pulsanti "Candidati" / "Salva", allineato con loro.
  *  v2.0.0 — prima versione provata dal vivo dall'utente: nessuna modifica
@@ -397,7 +402,10 @@
   }
 
   // ------------------------- pulsante accanto ai ⋯ -------------------------
-  const isJobView = () => /^\/jobs\/view\//.test(window.location.pathname);
+  // Tutte le pagine /jobs/*: dettaglio (/jobs/view/<id>) e vista elenco
+  // (/jobs/search-results/ o /jobs/search/) condividono lo stesso pannello.
+  const isJobsPage = () => /^\/jobs\//.test(window.location.pathname);
+  const isJobViewPath = () => /^\/jobs\/view\//.test(window.location.pathname);
 
   // Pulsante "Candidati" dell'annuncio: unico nella scheda, ottima àncora.
   function findApplyEl() {
@@ -500,7 +508,7 @@
   }
 
   function injectButton() {
-    if (!isJobView()) {
+    if (!isJobsPage()) {
       const old = document.getElementById(BTN_ID);
       if (old) old.remove();
       return false;
@@ -540,7 +548,10 @@
       return true;
     }
 
-    // Ripiego: se la riga Candidati/Salva non c'è, resta accanto al ⋯.
+    // Ripiego (solo la pagina di dettaglio): se la riga Candidati/Salva
+    // non c'è, resta accanto al ⋯. Nella vista elenco niente pulsanti
+    // accanto ai ⋯ delle card della lista.
+    if (!isJobViewPath()) return false;
     const more = findMoreButton();
     if (!more) return false;
     btn.style.marginLeft = '8px';
@@ -889,7 +900,7 @@
     };
     new MutationObserver(recheck).observe(document.body, { childList: true, subtree: true });
     setInterval(() => {
-      if (isJobView() && !document.getElementById(BTN_ID)) injectButton();
+      if (isJobsPage() && !document.getElementById(BTN_ID)) injectButton();
     }, 3000);
     console.info('[SegnalaLinkedIn] attivo su ' + window.location.pathname);
   }
