@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LinkedIn – Segnala offerta di lavoro (contenuto illegale)
 // @namespace    https://github.com/raizer88/fai-impazzire-hr
-// @version      2.1.2
+// @version      2.1.3
 // @description  Pulsante nella riga "Candidati / Salva" dell'annuncio (vista dettaglio e vista elenco): apre la segnalazione, sceglie "Contenuto illegale" e compila il modulo. Si ferma PRIMA dell'invio.
 // @author       raizer88
 // @match        *://*.linkedin.com/jobs/*
@@ -52,6 +52,8 @@
  * vivo. Se un passaggio si ferma, guarda il messaggio nel pannello/toast.
  *
  * Cronologia:
+ *  v2.1.3 — il pulsante non compare più nei popup né nelle pagine /jobs/ senza
+ *           un annuncio aperto; stesse misure dei pulsanti di LinkedIn.
  *  v2.1.2 — niente più innerHTML: LinkedIn impone i Trusted Types e
  *           l'assegnazione bloccava lo script prima di inserire il pulsante.
  *           Un errore nel primo inserimento non ferma più l'avvio.
@@ -429,7 +431,13 @@
   // ------------------------- pulsante accanto ai ⋯ -------------------------
   // Tutte le pagine /jobs/*: dettaglio (/jobs/view/<id>) e vista elenco
   // (/jobs/search-results/ o /jobs/search/) condividono lo stesso pannello.
-  const isJobsPage = () => /^\/jobs\//.test(window.location.pathname);
+  // Solo dove c'è un annuncio aperto. Restano fuori /jobs/ (home), avvisi,
+  // preferenze, candidature salvate e il percorso di candidatura (…/apply/).
+  const PAGINE = /^\/jobs\/(?:view\/(?!.*\/apply(?:\/|$))|(?:search|search-results|collections)(?:\/|$))/;
+  // Finestre e popup: anche lì può esserci un "Salva" (es. "Salvare questa
+  // candidatura?"), ma non è quello dell'annuncio.
+  const POPUP = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [popover], .artdeco-modal';
+  const isJobsPage = () => PAGINE.test(window.location.pathname);
   const isJobViewPath = () => /^\/jobs\/view\//.test(window.location.pathname);
 
   // Pulsante di candidatura dell'annuncio: "Candidati" (sito esterno) oppure
@@ -437,7 +445,7 @@
   function findApplyEl() {
     const els = Array.from(document.querySelectorAll('a, button'));
     return els.find((el) => {
-      if (!isVisible(el)) return false;
+      if (!isVisible(el) || el.closest(POPUP)) return false;
       const text = norm(el.textContent);
       const label = norm(el.getAttribute('aria-label') || '');
       return (
@@ -506,7 +514,7 @@
     return els.find((el) => {
       if (!isVisible(el)) return false;
       // Escludi i pulsanti della nostra UI (il pannello ha un "Salva").
-      if (el.closest('#' + PANEL_ID) || el.id === FAB_ID) return false;
+      if (el.closest('#' + PANEL_ID) || el.id === FAB_ID || el.closest(POPUP)) return false;
       const text = norm(el.textContent);
       const label = norm(el.getAttribute('aria-label') || '');
       return (
@@ -575,8 +583,9 @@
     btn.className = 'tm-li-segnala-btn';
     btn.style.cssText =
       'display:inline-flex;align-items:center;gap:6px;flex-shrink:0;' +
-      'padding:6px 14px;border-radius:999px;border:1px solid #0a66c2;background:#0a66c2;' +
-      'color:#fff;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;' +
+      'box-sizing:border-box;margin:0;min-height:32px;padding:4px 12px;border-radius:24px;' +
+      'border:0;background:#0a66c2;color:#fff;font-family:inherit;font-size:100%;' +
+      'font-weight:600;line-height:1.25;cursor:pointer;' +
       'vertical-align:middle;white-space:nowrap;';
     setBtnLabel(btn, 'Segnala (auto)', true);
     btn.title =
@@ -812,7 +821,6 @@
     buildPanel();
     running = true;
     const btn = document.getElementById(BTN_ID);
-											   
     if (btn) {
       btn.disabled = true;
       setBtnLabel(btn, 'Segnalazione in corso…', false);
