@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         LinkedIn – Segnala offerta di lavoro (contenuto illegale)
 // @namespace    https://github.com/raizer88/fai-impazzire-hr
-// @version      2.1.3
+// @version      2.1.4
 // @description  Pulsante nella riga "Candidati / Salva" dell'annuncio (vista dettaglio e vista elenco): apre la segnalazione, sceglie "Contenuto illegale" e compila il modulo. Si ferma PRIMA dell'invio.
 // @author       raizer88
-// @match        *://*.linkedin.com/jobs/*
+// @match        *://*.linkedin.com/*
 // @run-at       document-idle
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -52,6 +52,12 @@
  * vivo. Se un passaggio si ferma, guarda il messaggio nel pannello/toast.
  *
  * Cronologia:
+ *  v2.1.4 — il menu ⋯ viene riaperto se il primo clic va a vuoto (pagina non
+ *           ancora pronta) e non si usa più il ⋯ delle schede in elenco, che
+ *           non contiene "Segnala offerta di lavoro".
+ *           Funziona anche arrivando dalla home di LinkedIn (il passaggio a
+ *           "Lavoro" non ricarica la pagina): @match su tutto il sito. Pulsante
+ *           e "Config segnalazione" compaiono solo con un annuncio aperto.
  *  v2.1.3 — il pulsante non compare più nei popup né nelle pagine /jobs/ senza
  *           un annuncio aperto; stesse misure dei pulsanti di LinkedIn.
  *  v2.1.2 — niente più innerHTML: LinkedIn impone i Trusted Types e
@@ -495,16 +501,21 @@
 
     // "Salva" è sempre nel pannello dell'annuncio (anche con Easy Apply):
     // è l'àncora più affidabile per arrivare al ⋯ di quel pannello.
-    const anchors = [findSaveButton(document), findApplyEl(), findJobTitleEl(), document.querySelector('h1')].filter(Boolean);
+    // Prima di tutto il nostro pulsante, che sta già nella riga giusta.
+    const anchors = [document.getElementById(BTN_ID), findSaveButton(document), findApplyEl(), findJobTitleEl(), document.querySelector('h1')].filter(Boolean);
     for (const anchor of anchors) {
       let anc = anchor;
-      for (let i = 0; i < 8 && anc; i++) {
+      for (let i = 0; i < 12 && anc; i++) {
         const hits = cands.filter((c) => anc.contains(c));
+        // Più ⋯ insieme nella vista elenco: siamo saliti fino alle schede dei risultati.
+        if (hits.length > 1 && !isJobViewPath()) break;
         const good = hits.find((c) => !c.closest('a')) || hits[0];
         if (good) return good;
         anc = anc.parentElement;
       }
     }
+    // Nella vista elenco sarebbe il ⋯ di una scheda qualsiasi: meglio nessuno.
+    if (!isJobViewPath()) return null;
     return cands.find((c) => !c.closest('a')) || cands[0];
   }
 
@@ -520,6 +531,8 @@
       return (
         text === 'salva' ||
         text === 'save' ||
+        text === 'salvato' ||
+        text === 'saved' ||
         label.indexOf("salva l'offerta") === 0 ||
         label.indexOf('save this job') === 0 ||
         label.indexOf('save job') === 0
@@ -815,6 +828,36 @@
     await waitFor(() => isChecked(target), 'casella di conferma spuntata (secondo tentativo)', 1500);
   }
 
+  // Apre il menu ⋯ e restituisce la voce "Segnala offerta di lavoro". Appena
+  // aperta la pagina i pulsanti si vedono ma non rispondono ancora: se il menu
+  // non compare, riprova.
+  async function apriVoceSegnala() {
+    const TENTATIVI = 5;
+    const menuAperti = () =>
+      Array.from(document.querySelectorAll('[role="menu"]')).filter(isVisible);
+    let visto = '';
+    for (let n = 1; n <= TENTATIVI; n++) {
+      const more = await waitFor(() => findMoreButton(), 'pulsante ⋯ (menu azioni)');
+      if (more.getAttribute('aria-expanded') === 'true') {
+        clickEl(more); // aperto ma senza la voce: lo chiudo e lo riapro
+        await sleep(300);
+      }
+      clickEl(more);
+      try {
+        return await waitFor(() => findByExactText(document, MENU_ITEMS), 'voce', 2000);
+      } catch (e) { /* riprovo */ }
+      visto = menuAperti().map((m) => norm(m.innerText)).join(' | ').slice(0, 120);
+      if (n < TENTATIVI) {
+        setStatus('1/6 — Il menu ⋯ non ha risposto, riprovo (' + (n + 1) + '/' + TENTATIVI + ')…');
+        await sleep(400);
+      }
+    }
+    throw new Error(
+      'non trovo "Segnala offerta di lavoro" nel menu ⋯ ' +
+      (visto ? '(nel menu ho letto: ' + visto + ')' : '(il menu non si è aperto)')
+    );
+  }
+
   // ------------------------------ flusso completo ---------------------------
   async function runReport() {
     if (running) return;
@@ -840,13 +883,8 @@
       let item = findByExactText(document, MENU_ITEMS);
       if (!item) {
         setStatus('1/6 — Apro il menu ⋯ dell\'annuncio…');
-        const more = await waitFor(() => findMoreButton(), 'pulsante ⋯ (menu azioni)');
-        clickEl(more);
+        item = await apriVoceSegnala();
         setStatus('2/6 — Seleziono "Segnala offerta di lavoro"…');
-        item = await waitFor(
-          () => findByExactText(document, MENU_ITEMS),
-          'voce "Segnala offerta di lavoro" nel menu'
-        );
       } else {
         setStatus('2/6 — Seleziono "Segnala offerta di lavoro"…');
       }
@@ -942,9 +980,20 @@
   }
 
   // --------------------------------- avvio ----------------------------------
+  // Lo script è attivo su tutto LinkedIn, ma fuori dagli annunci non mostra nulla.
+  function aggiornaPagina() {
+    if (isJobsPage()) {
+      ensureStyle();
+      buildPanel(); // ricrea anche il FAB se LinkedIn lo ha rimosso
+    } else {
+      const fab = document.getElementById(FAB_ID);
+      if (fab) fab.remove();
+    }
+    injectButton(); // fuori dagli annunci toglie il pulsante
+  }
+
   function init() {
-    buildPanel();
-    try { injectButton(); } catch (e) { console.error('[SegnalaLinkedIn] inserimento pulsante:', e); }
+    try { aggiornaPagina(); } catch (e) { console.error('[SegnalaLinkedIn] inserimento pulsante:', e); }
     if (typeof GM_registerMenuCommand === 'function') {
       GM_registerMenuCommand('Configura segnalazione LinkedIn…', () => togglePanel());
     }
@@ -955,9 +1004,7 @@
       scheduled = true;
       setTimeout(() => {
         scheduled = false;
-        ensureStyle();
-        buildPanel(); // ricrea anche il FAB se LinkedIn lo ha rimosso
-        injectButton();
+        aggiornaPagina();
       }, 250);
     };
     new MutationObserver(recheck).observe(document.body, { childList: true, subtree: true });
@@ -965,7 +1012,7 @@
       // Rete di sicurezza (non è il meccanismo principale: quello è il
       // MutationObserver): ricontrolla anche se il pulsante esiste, così
       // viene riposizionato se è rimasto in una riga vecchia.
-      if (isJobsPage()) injectButton();
+      aggiornaPagina();
     }, 3000);
     console.info('[SegnalaLinkedIn] attivo su ' + window.location.pathname);
   }
