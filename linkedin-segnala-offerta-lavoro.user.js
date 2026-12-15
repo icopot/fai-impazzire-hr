@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LinkedIn – Segnala offerta di lavoro (contenuto illegale)
 // @namespace    https://github.com/raizer88/fai-impazzire-hr
-// @version      2.1.0
+// @version      2.1.1
 // @description  Pulsante nella riga "Candidati / Salva" dell'annuncio (vista dettaglio e vista elenco): apre la segnalazione, sceglie "Contenuto illegale" e compila il modulo. Si ferma PRIMA dell'invio.
 // @author       raizer88
 // @match        *://*.linkedin.com/jobs/*
@@ -52,6 +52,11 @@
  * vivo. Se un passaggio si ferma, guarda il messaggio nel pannello/toast.
  *
  * Cronologia:
+ *  v2.1.1 — ancore basate sul pulsante "Salva" (sempre presente) invece che
+ *           su "Candidati": risolveva il caso degli annunci con "Candidatura
+ *           semplice" (Easy Apply), dove il pulsante non compariva. Aggiunto
+ *           anche il riconoscimento di "Candidatura semplice"/"Easy Apply" e
+ *           il riposizionamento se il pulsante resta in una riga vecchia.
  *  v2.1.0 — supporto alla vista elenco (/jobs/search-results/): @match
  *           esteso a /jobs/* e isJobsPage() al posto del solo /jobs/view/;
  *           il pulsante compare nel pannello dell'annuncio selezionato,
@@ -89,6 +94,7 @@
     "Dal 7 giugno 2026 gli annunci di lavoro devono indicare la retribuzione iniziale o la fascia retributiva prevista, come stabilito dall'art. 5 del D.Lgs. 96/2026, che attua la Direttiva UE 2023/970 sulla trasparenza retributiva.";
   const STORE = { message: 'liSegnala.msg', email: 'liSegnala.email' };
   const BTN_ID = 'tm-li-segnala-btn';
+  const WRAP_ID = 'tm-li-segnala-wrap';
   const FAB_ID = 'tm-li-segnala-fab';
   const PANEL_ID = 'tm-li-segnala-panel';
   const TOAST_ID = 'tm-li-segnala-toast';
@@ -407,7 +413,8 @@
   const isJobsPage = () => /^\/jobs\//.test(window.location.pathname);
   const isJobViewPath = () => /^\/jobs\/view\//.test(window.location.pathname);
 
-  // Pulsante "Candidati" dell'annuncio: unico nella scheda, ottima àncora.
+  // Pulsante di candidatura dell'annuncio: "Candidati" (sito esterno) oppure
+  // "Candidatura semplice" / "Easy Apply".
   function findApplyEl() {
     const els = Array.from(document.querySelectorAll('a, button'));
     return els.find((el) => {
@@ -417,8 +424,13 @@
       return (
         text === 'candidati' ||
         text === 'apply' ||
+        text === 'candidatura semplice' ||
+        text === 'easy apply' ||
         label.indexOf('candidati sul sito') === 0 ||
-        label.indexOf('apply on company') === 0
+        label.indexOf('apply on company') === 0 ||
+        label.indexOf('candidatura semplice per') === 0 ||
+        label.indexOf('easy apply to this job') === 0 ||
+        label === 'easy apply'
       );
     }) || null;
   }
@@ -454,7 +466,9 @@
     });
     if (!cands.length) return null;
 
-    const anchors = [findApplyEl(), findJobTitleEl(), document.querySelector('h1')].filter(Boolean);
+    // "Salva" è sempre nel pannello dell'annuncio (anche con Easy Apply):
+    // è l'àncora più affidabile per arrivare al ⋯ di quel pannello.
+    const anchors = [findSaveButton(document), findApplyEl(), findJobTitleEl(), document.querySelector('h1')].filter(Boolean);
     for (const anchor of anchors) {
       let anc = anchor;
       for (let i = 0; i < 8 && anc; i++) {
@@ -472,6 +486,8 @@
     const els = Array.from(scope.querySelectorAll('button, a'));
     return els.find((el) => {
       if (!isVisible(el)) return false;
+      // Escludi i pulsanti della nostra UI (il pannello ha un "Salva").
+      if (el.closest('#' + PANEL_ID) || el.id === FAB_ID) return false;
       const text = norm(el.textContent);
       const label = norm(el.getAttribute('aria-label') || '');
       return (
@@ -484,27 +500,32 @@
     }) || null;
   }
 
-  // Primo antenato di `el` che è figlio diretto di `row`.
-  function directChildOf(row, el) {
-    let cur = el;
-    while (cur && cur.parentElement && cur.parentElement !== row) cur = cur.parentElement;
-    return cur && cur.parentElement === row ? cur : null;
+  // Trova lo "slot" del pulsante e la riga che lo contiene: normalmente il
+  // pulsante sta in un <div> wrapper, figlio di una riga flex che contiene
+  // anche gli altri pulsanti (Candidati/Candidatura semplice + Salva).
+  function slotOf(el) {
+    const parent = el.parentElement;
+    if (!parent) return null;
+    const slot = parent.children.length === 1 ? parent : el;
+    const row = slot === el ? parent : parent.parentElement;
+    return row ? { row, slot } : null;
   }
 
-  // Riga dei pulsanti "Candidati" / "Salva": il contenitore che racchiude
-  // entrambi (i due pulsanti sono in due <div> affiancati e fratelli).
+  // Riga dei pulsanti dell'annuncio. Si parte da "Salva" (presente anche
+  // negli annunci con "Candidatura semplice"/Easy Apply, dove "Candidati"
+  // non esiste); se manca, si ripiega sul pulsante di candidatura.
   function findActionRow() {
+    const save = findSaveButton(document);
+    if (save) {
+      const s = slotOf(save);
+      if (s) return s;
+    }
     const apply = findApplyEl();
-    if (!apply) return null;
-    const applyWrap = apply.parentElement;
-    const row = applyWrap && applyWrap.parentElement;
-    if (!row) return null;
-    const save = findSaveButton(row);
-    if (!save) return null;
-    const applySlot = directChildOf(row, apply);
-    const saveSlot = directChildOf(row, save);
-    if (!applySlot || !saveSlot) return null;
-    return { row, applySlot, saveSlot };
+    if (apply) {
+      const a = slotOf(apply);
+      if (a) return a;
+    }
+    return null;
   }
 
   function injectButton() {
@@ -514,7 +535,20 @@
       return false;
     }
     const existing = document.getElementById(BTN_ID);
-    if (existing && existing.isConnected) return true;
+    if (existing && existing.isConnected) {
+      const current = findActionRow();
+      // DOM del nuovo annuncio non ancora pronto: lascio stare quello che c'è.
+      if (!current) return true;
+      const wrapper = existing.parentElement;
+      const inRightPlace =
+        wrapper && wrapper.id === WRAP_ID &&
+        wrapper.parentElement === current.row &&
+        wrapper.previousElementSibling === current.slot;
+      if (inRightPlace) return true;
+      // Il pulsante è rimasto in una riga vecchia: lo tolgo e lo ricreo.
+      if (wrapper && wrapper.id === WRAP_ID) wrapper.remove();
+      else existing.remove();
+    }
 
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -541,10 +575,11 @@
     const action = findActionRow();
     if (action) {
       const wrap = document.createElement('div');
-      wrap.className = action.saveSlot.className;
-      wrap.style.cssText = action.saveSlot.style.cssText || '';
+      wrap.id = WRAP_ID;
+      wrap.className = action.slot.className;
+      wrap.style.cssText = action.slot.style.cssText || '';
       wrap.appendChild(btn);
-      action.saveSlot.insertAdjacentElement('afterend', wrap);
+      action.slot.insertAdjacentElement('afterend', wrap);
       return true;
     }
 
@@ -900,7 +935,10 @@
     };
     new MutationObserver(recheck).observe(document.body, { childList: true, subtree: true });
     setInterval(() => {
-      if (isJobsPage() && !document.getElementById(BTN_ID)) injectButton();
+      // Rete di sicurezza (non è il meccanismo principale: quello è il
+      // MutationObserver): ricontrolla anche se il pulsante esiste, così
+      // viene riposizionato se è rimasto in una riga vecchia.
+      if (isJobsPage()) injectButton();
     }, 3000);
     console.info('[SegnalaLinkedIn] attivo su ' + window.location.pathname);
   }

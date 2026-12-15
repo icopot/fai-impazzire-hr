@@ -82,8 +82,9 @@ scritti nel file dello script né nel repo**. Se hai attivato la sincronizzazion
 ### Note e limitazioni
 
 - Funziona sulle **pagine annuncio** con il pannello di dettaglio: sia dettaglio (`/jobs/view/…`) sia
-  vista elenco (`/jobs/search-results/…`). Nella vista elenco il pulsante compare solo nel pannello
-  dell'annuncio selezionato, nella riga **Candidati / Salva**, non sulle card della lista.
+  vista elenco (`/jobs/search-results/…`), compresi gli annunci con **Candidatura semplice** (Easy Apply).
+  Nella vista elenco il pulsante compare solo nel pannello dell'annuncio selezionato, nella riga
+  **Candidati / Candidatura semplice · Salva**, non sulle card della lista.
 - Lo script **non invia mai** la segnalazione da solo e **non** spunta la casella "segnalatore
   attendibile DSA": quella resta come la lasci tu. Spunta solo la conferma finale di accuratezza.
 - LinkedIn cambia spesso il suo HTML: lo script cerca gli elementi per testo visibile e
@@ -159,8 +160,8 @@ etc.) the values may sync across your devices. Click **Save** to store them.
 ### Notes and limitations
 
 - Works on **job pages** with the detail panel: both the detail page (`/jobs/view/…`) and the list view
-  (`/jobs/search-results/…`). In the list view the button appears only in the selected job's panel,
-  in the **Apply / Save** row, not on the job cards.
+  (`/jobs/search-results/…`), including **Easy Apply** jobs. In the list view the button appears only
+  in the selected job's panel, in the **Apply / Easy Apply · Save** row, not on the job cards.
 - The script **never submits** the report on its own and **never** ticks the "trusted flagger (DSA)"
   box: that one stays as you leave it. It ticks only the final accuracy confirmation.
 - LinkedIn changes its HTML often: the script looks elements up by visible text and `aria-label`,
